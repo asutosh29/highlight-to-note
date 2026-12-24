@@ -64,7 +64,7 @@ test("headings inside code are not sections", () => {
 
 test("links are found in both link styles", () => {
   const found = lib.findLinks("a [[my book.pdf#page=3&annotation=7R&color=1,2,3|p. 3]] b [p. 4](dir/my%20book%20(2).pdf#page=4&annotation=8R)");
-  assert.deepEqual(found.map(({ path, page, id, color }) => [path, page, id, color]), [["my book.pdf", 3, "7R", "1,2,3"], ["dir/my book (2).pdf", 4, "8R", null]]);
+  assert.deepEqual(found.map(({ path, page, id, color }) => [path, page, id, color]), [["my book.pdf", 3, "7R", "1,2,3"], ["dir/my book (2).pdf", 4, "8R", "255,240,130"]]);
 });
 
 test("removing a quote handles edits", () => {
@@ -92,9 +92,18 @@ test("the default keys are valid and clashes are caught", () => {
   assert.match(lib.keyProblem({ ...lib.DEFAULT_SETTINGS, removeKey: "s" }), /different keys/);
 });
 
+test("colours may be numbers, a name, or missing", () => {
+  assert.equal(lib.linkColor("&color=1,2,3"), "1,2,3");
+  assert.equal(lib.linkColor("&color=blue"), "150,205,255");
+  assert.equal(lib.linkColor("&color=Green"), "170,232,160");
+  assert.equal(lib.linkColor(""), "255,240,130");
+  assert.equal(lib.linkColor("&color=mauve"), "255,240,130");
+});
+
 test("only quote lines get a colour", () => {
   const colored = link("9R", 58, "&color=150,205,255");
   assert.equal(lib.lineColor(`> x (${colored})`), "150,205,255");
   assert.equal(lib.lineColor(`x (${colored})`), null);
+  assert.equal(lib.lineColor("> no link"), null);
   assert.deepEqual(lib.hexToRgb("#96cdff"), [150, 205, 255]);
 });

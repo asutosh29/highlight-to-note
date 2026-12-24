@@ -208,6 +208,13 @@ function addQuote(note, quote, heading, order = [heading]) {
 const WIKI_LINK = /\[\[([^\]|#\n]+)#page=(\d+)&annotation=(\w+)([^\]|\n]*)(?:\|[^\]\n]*)?\]\]/g;
 const MD_LINK = /\[[^\]\n]*\]\(<?([^#\n<>]+?)#page=(\d+)&annotation=(\w+)([^)>\n]*)>?\)/g;
 
+// Links from other tools may name their colour, or leave it out.
+const NAMED_COLORS = { yellow: "255,240,130", blue: "150,205,255", green: "170,232,160", red: "255,175,170" };
+function linkColor(params) {
+  const color = params.match(/&color=([\w,]+)/)?.[1].toLowerCase();
+  return /^\d+,\d+,\d+$/.test(color) ? color : NAMED_COLORS[color] || NAMED_COLORS.yellow;
+}
+
 function findLinks(text) {
   const found = [WIKI_LINK, MD_LINK].flatMap((pattern) =>
     [...text.matchAll(pattern)].map((match) => {
@@ -219,8 +226,7 @@ function findLinks(text) {
           // Not encoded: use it as it is.
         }
       }
-      const color = match[4].match(/&color=(\d+,\d+,\d+)/)?.[1] ?? null;
-      return { start: match.index, end: match.index + match[0].length, path, page: Number(match[2]), id: match[3], color };
+      return { start: match.index, end: match.index + match[0].length, path, page: Number(match[2]), id: match[3], color: linkColor(match[4]) };
     })
   );
   return found.sort((a, b) => a.start - b.start);
@@ -877,7 +883,7 @@ async function protection(doc) {
 
 // ---- Coloured quotes ----
 
-const lineColor = (line) => (line.startsWith(">") && findLinks(line).find((link) => link.color)?.color) || null;
+const lineColor = (line) => (line.startsWith(">") && findLinks(line)[0]?.color) || null;
 
 // Colours the bar beside each quote in the editor, like its highlight.
 function quoteColors() {
@@ -910,10 +916,9 @@ function quoteColors() {
 function colorQuotes(element) {
   for (const quote of element.querySelectorAll("blockquote")) {
     const href = quote.querySelector('a.internal-link[data-href*="&annotation="]')?.dataset.href;
-    const color = href?.match(/&color=(\d+,\d+,\d+)/)?.[1];
-    if (!color) continue;
+    if (!href) continue;
     quote.addClass("htn-quote");
-    quote.style.setProperty("--htn-color", `rgb(${color})`);
+    quote.style.setProperty("--htn-color", `rgb(${linkColor(href)})`);
   }
 }
 
@@ -1117,5 +1122,5 @@ module.exports = class HighlightToNotePlugin extends Plugin {
   }
 };
 module.exports.internals = {
-  DEFAULT_SETTINGS, addQuote, dropRunningLines, escapeMarkdown, findLinks, hexToRgb, joinLines, keyProblem, lineColor, noteForPage, removeQuote, toLines, wordEnd, wordStart,
+  DEFAULT_SETTINGS, addQuote, dropRunningLines, escapeMarkdown, findLinks, hexToRgb, joinLines, keyProblem, lineColor, linkColor, noteForPage, removeQuote, toLines, wordEnd, wordStart,
 };

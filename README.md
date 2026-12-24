@@ -66,7 +66,7 @@ pdf_page: 46
 | `pdf_page` | The first page of the chapter, **counted in the PDF**, not the number printed on the page. If Obsidian's page box shows two numbers, as in `1 (3 of 400)`, it is the 3 |
 | `pdf_page_end` | Optional last page. Without it, a note runs until the next note's first page |
 
-Pages that no note covers go to `<PDF name> highlights.md`, next to the PDF. The plugin creates it when needed, so you can start without any setup. Set `pdf_page_end` on the last chapter, or the index counts as part of it.
+Pages that no note covers go to `<PDF name> highlights.md`, next to the PDF: `my-book highlights.md` for `my-book.pdf`. The plugin creates it when needed, so you can start without any setup. Set `pdf_page_end` on the last chapter, or the index counts as part of it.
 
 Missing headings are added when they are needed, and nothing else in a note changes. For a long book, ask your AI agent to "connect this book to my notes"; the steps are in [skills/connect-a-book](skills/connect-a-book/SKILL.md).
 
