@@ -1,0 +1,15 @@
+/* Highlights that are not on the page's own canvas yet, and patches over removed ones. */
+.htn-layer { position: absolute; inset: 0; pointer-events: none; }
+.htn-layer > * { position: absolute; }
+.htn-layer > canvas { inset: 0; width: 100%; height: 100%; }
+.htn-marks { mix-blend-mode: multiply; }
+/* "Adapt to theme" in the PDF menu turns the page dark, where multiply would not show. */
+.theme-dark .pdf-container.mod-themed .htn-marks { mix-blend-mode: normal; opacity: 0.35; }
+
+/* The bar beside a quote has the colour of its highlight, darkened or lightened to stay visible. */
+.htn-quote { --blockquote-border-color: color-mix(in oklab, var(--htn-color) 75%, var(--text-normal)); }
+
+.htn-row .setting-item-info { display: none; }
+.htn-row .setting-item-control { justify-content: flex-start; }
+input.htn-key { width: 3em; text-align: center; }
+.htn-problem { color: var(--text-error); min-height: 1.5em; }
