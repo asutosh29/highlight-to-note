@@ -116,3 +116,22 @@ test("the save message names the notes", () => {
   assert.equal(lib.savedMessage({ saved: 1, removed: 2, places: ["RS 2"] }), "1 highlight saved in RS 2. 2 removed");
   assert.equal(lib.savedMessage({ saved: 0, removed: 1, places: [], kept: true }), "1 removed. Text you rewrote stays in the note.");
 });
+
+test("the pdf property may keep its quote marks", () => {
+  for (const value of ["book.pdf", "[[book.pdf]]", '"[[book.pdf]]"', "'book.pdf'", "[[book.pdf#page=2|Book]]", ' "[[book.pdf]]" ']) assert.equal(lib.linkTarget(value), "book.pdf");
+  for (const value of [undefined, null, 3, "", '""', [["book.pdf"]]]) assert.equal(lib.linkTarget(value), null);
+});
+
+test("a roadmap block can name the PDF for its lessons", () => {
+  const note = (block) => `# Course\n\n\`\`\`roadmap\n${block}\n\`\`\`\n\n## A\npdf: other.pdf\n`;
+  assert.equal(lib.roadmapPdf(note("tags: purple\npdf: my book.pdf   # one PDF for all")), "my book.pdf");
+  assert.equal(lib.roadmapPdf(note('pdf: "[[book.pdf]]"')), "book.pdf");
+  assert.equal(lib.roadmapPdf(note("tags: purple")), null);
+  assert.equal(lib.roadmapPdf("```yaml\npdf: book.pdf\n```\n"), null);
+});
+
+test("waiting highlights and removals are told apart", () => {
+  assert.equal(lib.waitingText({ adds: 1, removes: 0 }), "1 unsaved highlight");
+  assert.equal(lib.waitingText({ adds: 0, removes: 1 }), "1 to remove");
+  assert.equal(lib.waitingText({ adds: 2, removes: 1 }), "2 unsaved highlights, 1 to remove");
+});

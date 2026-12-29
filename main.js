@@ -261,6 +261,17 @@ function removeQuote(note, isTarget) {
 
 // ---- Which note a page belongs to ----
 
+// Accepts "book.pdf" and "[[book.pdf]]", also with the quote marks that YAML needs typed into the
+// properties box, where they become part of the text.
+const linkTarget = (value) => (typeof value === "string" && value.trim().replace(/^(["'])(.*)\1$/, "$2").replace(/^\[\[|\]\]$/g, "").split(/[|#]/)[0].trim()) || null;
+
+// The PDF that a Progress Roadmap block names for all its lessons.
+function roadmapPdf(text) {
+  const block = text.match(/^(```|~~~)roadmap[^\S\n]*\n([\s\S]*?)^\1/m);
+  const line = block?.[2].match(/^pdf:(.*)$/m);
+  return linkTarget(line?.[1].replace(/\s#.*$/, ""));
+}
+
 // `notes` are { path, first, last } for one PDF. A note runs until the next one starts, unless it
 // says where it ends.
 function noteForPage(notes, page) {
@@ -328,6 +339,10 @@ function savedMessage({ saved, removed, places, kept }) {
   return parts.join(". ");
 }
 
+function waitingText({ adds, removes }) {
+  return [adds && count(adds, "unsaved highlight"), removes && `${removes} to remove`].filter(Boolean).join(", ");
+}
+
 class Highlighter {
   constructor(plugin) {
     this.plugin = plugin;
@@ -353,8 +368,15 @@ class Highlighter {
     this.redraw(path);
   }
 
+  counts() {
+    const all = Object.values(this.pending);
+    const sum = (number) => all.reduce((total, waiting) => total + number(waiting), 0);
+    return { adds: sum(({ adds }) => adds.length), removes: sum(({ removes }) => new Set(removes.map((r) => r.group)).size) };
+  }
+
   count() {
-    return Object.values(this.pending).reduce((sum, { adds, removes }) => sum + adds.length + new Set(removes.map((r) => r.group)).size, 0);
+    const { adds, removes } = this.counts();
+    return adds + removes;
   }
 
   // Highlights that are still in the loaded PDF but count as removed.
@@ -432,8 +454,8 @@ class Highlighter {
     return () => delete child.getAnnotationFromEvt;
   }
 
-  // After the plugin restarts, an open pane may be older than its file, since our own saves skip
-  // the reload. Load just those panes again, once, so nothing saved is missing from view.
+  // When the plugin starts or stops, an open pane may be older than its file, since our own saves
+  // skip the reload. Load just those panes again, once, so nothing saved is missing from view.
   async refreshStale() {
     for (const { view, file, viewer } of this.panes()) {
       const loaded = await viewer.pdfDocument?.getDownloadInfo();
@@ -447,6 +469,7 @@ class Highlighter {
       viewer.container?.querySelectorAll(".htn-layer").forEach((layer) => layer.remove());
     }
     this.watched.clear();
+    this.refreshStale().catch((error) => console.error("Highlight to Note: refresh failed", error));
   }
 
   // ---- Drawing ----
@@ -677,19 +700,42 @@ class Highlighter {
       .filter((note) => note instanceof TFile && note.extension === "md");
   }
 
-  // Notes that claim pages of this PDF in their properties: pdf, pdf_page, pdf_page_end.
-  notesFor(file) {
-    return this.app.vault.getMarkdownFiles().flatMap((note) => {
-      const props = this.app.metadataCache.getFileCache(note)?.frontmatter;
-      const link = typeof props?.pdf === "string" && props.pdf.replace(/^\[\[|\]\]$/g, "").split(/[|#]/)[0].trim();
-      if (!link || this.app.metadataCache.getFirstLinkpathDest(link, note.path) !== file) return [];
-      return [{ path: note.path, first: Number(props.pdf_page) || 1, last: Number(props.pdf_page_end) || null }];
-    });
+  // Notes that claim pages of this PDF in their properties: pdf, pdf_page, pdf_page_end. A note with
+  // only a page gets its PDF from the roadmap block that lists it.
+  async notesFor(file) {
+    const { metadataCache, vault } = this.app;
+    const isFile = (link, note) => Boolean(link) && metadataCache.getFirstLinkpathDest(link, note.path) === file;
+    const all = vault.getMarkdownFiles().map((note) => ({ note, props: metadataCache.getFileCache(note)?.frontmatter || {} }));
+    const claims = all.filter(({ note, props }) => isFile(linkTarget(props.pdf), note));
+    const open = all.filter(({ props }) => !linkTarget(props.pdf) && Number(props.pdf_page));
+    const listed = open.length ? await this.listedFor(isFile) : new Set();
+    return [...claims, ...open.filter(({ note }) => listed.has(note.path))].map(({ note, props }) => ({
+      path: note.path,
+      first: Number(props.pdf_page) || 1,
+      last: Number(props.pdf_page_end) || null,
+    }));
+  }
+
+  // Paths of the lessons in every roadmap whose block names this PDF.
+  async listedFor(isFile) {
+    const { metadataCache, vault } = this.app;
+    const paths = new Set();
+    for (const course of vault.getMarkdownFiles()) {
+      const cache = metadataCache.getFileCache(course);
+      if (!cache?.links || !cache.sections?.some((section) => section.type === "code")) continue;
+      if (!isFile(roadmapPdf(await vault.cachedRead(course)), course)) continue;
+      const tasks = new Set((cache.listItems || []).filter((item) => item.task !== undefined).map((item) => item.position.start.line));
+      for (const { link, position } of cache.links) {
+        const lesson = tasks.has(position.start.line) && metadataCache.getFirstLinkpathDest(link.split("#")[0], course.path);
+        if (lesson) paths.add(lesson.path);
+      }
+    }
+    return paths;
   }
 
   // The note for a page. Without one, a note for the whole PDF is made next to it.
   async noteFor(file, page) {
-    const path = noteForPage(this.notesFor(file), page);
+    const path = noteForPage(await this.notesFor(file), page);
     if (path) return this.app.vault.getAbstractFileByPath(path);
     const folder = file.parent?.path && file.parent.path !== "/" ? `${file.parent.path}/` : "";
     const fallback = normalizePath(`${folder}${file.basename} highlights.md`);
@@ -1036,7 +1082,11 @@ module.exports = class HighlightToNotePlugin extends Plugin {
   async onload() {
     this.settings = { ...structuredClone(DEFAULT_SETTINGS), ...(await this.loadData()) };
     this.highlighter = new Highlighter(this);
-    this.register(() => this.highlighter.stop());
+    this.register(() => {
+      const waiting = waitingText(this.highlighter.counts());
+      if (waiting) new Notice(`Highlight to Note is off with ${waiting}. Switch it on again to save.`, 10000);
+      this.highlighter.stop();
+    });
     this.commandIds = [];
 
     this.statusBar = this.addStatusBarItem();
@@ -1131,11 +1181,11 @@ module.exports = class HighlightToNotePlugin extends Plugin {
   }
 
   showWaiting() {
-    const waiting = this.highlighter.count();
-    this.statusBar.toggle(waiting > 0);
-    this.statusBar.setText(`${count(waiting, "unsaved highlight")} · ${this.settings.saveKey.toUpperCase()} to save`);
+    const waiting = waitingText(this.highlighter.counts());
+    this.statusBar.toggle(Boolean(waiting));
+    this.statusBar.setText(`${waiting} · ${this.settings.saveKey.toUpperCase()} to save`);
   }
 };
 module.exports.internals = {
-  DEFAULT_SETTINGS, addQuote, dropRunningLines, escapeMarkdown, findLinks, hexToRgb, joinLines, keyProblem, lineColor, linkColor, noteForPage, removeQuote, savedMessage, toLines, wordEnd, wordStart,
+  DEFAULT_SETTINGS, addQuote, dropRunningLines, escapeMarkdown, findLinks, hexToRgb, joinLines, keyProblem, lineColor, linkColor, linkTarget, noteForPage, removeQuote, roadmapPdf, savedMessage, toLines, waitingText, wordEnd, wordStart,
 };
