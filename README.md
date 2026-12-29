@@ -9,7 +9,7 @@ An Obsidian plugin for reading PDFs. Select text, press a key, and it is highlig
 - **Real highlights.** They are standard PDF highlights, so other PDF readers show them too.
 - **Easy to undo.** Click a highlight and press **H**, then **S**. The highlight and its quote both go.
 
-![Demo: select text in a PDF, press K or D to mark it and S to save, and the quotes appear in the note with links to their page](docs/demo.gif)
+![Demo: select text in a PDF, press K or D to mark it and S to save, and the quotes appear in the note; later, a click on a quote's link goes back to the highlight](docs/demo.gif)
 
 ## Install
 
@@ -21,8 +21,8 @@ You need Obsidian 1.16 or newer on a computer. Phones and tablets are not suppor
 
 **By hand:**
 
-1. Copy `main.js`, `manifest.json` and `styles.css` into `<your vault>/.obsidian/plugins/highlight-to-note/`. Create the folder if needed. `.obsidian` is hidden, so your file manager may need to show hidden files.
-2. In Obsidian, open **Settings → Community plugins**. If it asks, turn community plugins on.
+1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/asutosh29/highlight-to-note/releases/latest), and put them in `<your vault>/.obsidian/plugins/highlight-to-note/`. Create the folder if needed. `.obsidian` is hidden, so your file manager may need to show hidden files.
+2. In Obsidian, open **Settings → Community plugins**. If you see **Exit Restricted mode**, press it.
 3. Press the refresh button next to **Installed plugins**, then switch on **Highlight to Note**.
 
 To try it safely, copy the `example` folder into your vault too. It holds a four-page PDF and a note for each of its two chapters.
@@ -53,7 +53,7 @@ Keys, colours and headings can be changed in **Settings → Highlight to Note**.
 
 ## Send quotes to chapter notes
 
-Tell a note which pages it covers, in its properties:
+Tell a note which pages it covers, in its properties. This is how it looks as text; in the properties box, type the values without quote marks.
 
 ```yaml
 ---
@@ -64,7 +64,7 @@ pdf_page: 46
 
 | Property | Meaning |
 |---|---|
-| `pdf` | A link to the PDF in your vault |
+| `pdf` | A link to the PDF in your vault. You can leave it out if a [Progress Roadmap](https://github.com/asutosh29/progress-roadmap) block lists the note and names the PDF |
 | `pdf_page` | The first page of the chapter, **counted in the PDF**, not the number printed on the page. If Obsidian's page box shows two numbers, as in `1 (3 of 400)`, it is the 3 |
 | `pdf_page_end` | Optional last page. Without it, a note runs until the next note's first page |
 
@@ -83,7 +83,7 @@ Everything stays on your computer; the plugin makes no network requests.
 
 ## Remove the plugin
 
-Switch it off, or uninstall it, in **Settings → Community plugins**. Highlights in your PDFs and quotes in your notes stay. The originals stay in `.highlight-to-note/originals`; delete that folder when you no longer want them.
+Switch it off, or uninstall it, in **Settings → Community plugins**. If highlights are still unsaved, a message says so; switch the plugin on again to save them. Highlights in your PDFs and quotes in your notes stay. The originals stay in `.highlight-to-note/originals`; delete that folder when you no longer want them.
 
 ## If something is wrong
 
