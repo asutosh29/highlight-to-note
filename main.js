@@ -25,6 +25,7 @@ const DEFAULT_SETTINGS = {
 };
 const BACKUP_FOLDER = ".highlight-to-note/originals"; // hidden from Obsidian, survives an uninstall
 const PENDING_KEY = "highlight-to-note-pending"; // PDF path -> { adds, removes } not saved yet
+const LINK_MARGIN = 50; // space above a highlight that a link scrolls to, in pixels; the same as Obsidian's
 const PATCH = 0.6; // how far a clean patch reaches past the highlight it hides, in PDF points
 
 const hexToRgb = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
@@ -213,6 +214,14 @@ const NAMED_COLORS = { yellow: "255,240,130", blue: "150,205,255", green: "170,2
 function linkColor(params) {
   const color = params.match(/&color=([\w,]+)/)?.[1].toLowerCase();
   return /^\d+,\d+,\d+$/.test(color) ? color : NAMED_COLORS[color] || NAMED_COLORS.yellow;
+}
+
+// The highlight that the part of a link after the file name leads to.
+function highlightLink(subpath) {
+  const params = new URLSearchParams((subpath || "").replace(/^#/, ""));
+  const page = Number(params.get("page"));
+  const id = params.get("annotation");
+  return page && id ? { page, id } : null;
 }
 
 function findLinks(text) {
@@ -434,10 +443,10 @@ class Highlighter {
       const onRendered = ({ pageNumber }) => view.file && this.drawPage(view.file.path, viewer, pageNumber);
       const events = ["pagerendered", "annotationlayerrendered"];
       for (const event of events) bus.on(event, onRendered);
-      const restore = this.ignoreRemoved(view, child);
+      const restore = [this.ignoreRemoved(view, child), this.followLinks(view, child, viewer)];
       this.watched.set(viewer, () => {
         events.forEach((event) => bus.off(event, onRendered));
-        restore();
+        restore.forEach((undo) => undo());
       });
       this.redraw(view.file.path);
     }
@@ -452,6 +461,38 @@ class Highlighter {
       return found && this.hiddenIds(view.file?.path).has(found.data?.id) ? null : found;
     };
     return () => delete child.getAnnotationFromEvt;
+  }
+
+  // In a PDF that is already open, Obsidian follows a link to the page but not to the highlight,
+  // which can stay out of view. Go the rest of the way.
+  followLinks(view, child, viewer) {
+    if (typeof child.applySubpath !== "function") return () => {};
+    child.applySubpath = (subpath) => {
+      Object.getPrototypeOf(child).applySubpath.call(child, subpath);
+      const link = highlightLink(subpath);
+      this.wanted = link; // a newer link wins
+      if (link && viewer.pdfDocument) {
+        this.scrollTo(view, viewer, link).catch((error) => console.error("Highlight to Note: could not scroll to the highlight", error));
+      }
+    };
+    return () => delete child.applySubpath;
+  }
+
+  async scrollTo(view, viewer, link) {
+    if (link.page > viewer.pagesCount) return;
+    await viewer.pagesPromise;
+    const pdfPage = await viewer.pdfDocument.getPage(link.page);
+    const inPdf = (await pdfPage.getAnnotations()).find((annotation) => annotation.id === link.id);
+    const saved = this.saved.get(view.file?.path)?.find((entry) => entry.id === link.id && entry.page === link.page);
+    const boxes = saved?.lines || (inPdf ? boxesOf(inPdf) : []);
+    await sleep(0); // after Obsidian's own jump to the page
+    if (this.wanted !== link || !boxes.length) return;
+    const { div, viewport } = viewer.getPageView(link.page - 1);
+    const corners = boxes.flatMap((box) => [viewport.convertToViewportPoint(box.x1, box.y1), viewport.convertToViewportPoint(box.x2, box.y2)]);
+    const [left, top] = [0, 1].map((axis) => Math.min(...corners.map((corner) => corner[axis])));
+    const pane = viewer.container.getBoundingClientRect();
+    const page = div.getBoundingClientRect();
+    viewer.container.scrollBy(page.left + div.clientLeft + left - pane.left - LINK_MARGIN, page.top + div.clientTop + top - pane.top - LINK_MARGIN);
   }
 
   // When the plugin starts or stops, an open pane may be older than its file, since our own saves
@@ -1187,5 +1228,5 @@ module.exports = class HighlightToNotePlugin extends Plugin {
   }
 };
 module.exports.internals = {
-  DEFAULT_SETTINGS, addQuote, dropRunningLines, escapeMarkdown, findLinks, hexToRgb, joinLines, keyProblem, lineColor, linkColor, linkTarget, noteForPage, removeQuote, roadmapPdf, savedMessage, toLines, waitingText, wordEnd, wordStart,
+  DEFAULT_SETTINGS, addQuote, dropRunningLines, escapeMarkdown, findLinks, hexToRgb, highlightLink, joinLines, keyProblem, lineColor, linkColor, linkTarget, noteForPage, removeQuote, roadmapPdf, savedMessage, toLines, waitingText, wordEnd, wordStart,
 };

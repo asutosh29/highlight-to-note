@@ -135,3 +135,9 @@ test("waiting highlights and removals are told apart", () => {
   assert.equal(lib.waitingText({ adds: 0, removes: 1 }), "1 to remove");
   assert.equal(lib.waitingText({ adds: 2, removes: 1 }), "2 unsaved highlights, 1 to remove");
 });
+
+test("a link to a highlight names its page and id", () => {
+  assert.deepEqual(lib.highlightLink("#page=12&annotation=28R&color=150,205,255"), { page: 12, id: "28R" });
+  assert.deepEqual(lib.highlightLink("page=1&annotation=2R"), { page: 1, id: "2R" });
+  for (const subpath of [undefined, null, "", "#page=3", "#annotation=2R", "#page=3&selection=1,2,3,4"]) assert.equal(lib.highlightLink(subpath), null);
+});
