@@ -1,7 +1,7 @@
 {
   "id": "highlight-to-note",
   "name": "Highlight to Note",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minAppVersion": "1.16.0",
   "description": "Highlight a PDF with one key. The highlight is saved in the PDF, and the quote goes to the right note with a link back.",
   "author": "asutosh29",
