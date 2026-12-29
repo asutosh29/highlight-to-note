@@ -9,6 +9,8 @@ An Obsidian plugin for reading PDFs. Select text, press a key, and it is highlig
 - **Real highlights.** They are standard PDF highlights, so other PDF readers show them too.
 - **Easy to undo.** Click a highlight and press **H**, then **S**. The highlight and its quote both go.
 
+![Demo: select text in a PDF, press K or D to mark it and S to save, and the quotes appear in the note with links to their page](docs/demo.gif)
+
 ## Install
 
 You need Obsidian 1.16 or newer on a computer. Phones and tablets are not supported.
