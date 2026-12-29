@@ -11,6 +11,8 @@ An Obsidian plugin for reading PDFs. Select text, press a key, and it is highlig
 
 ![Demo: select text in a PDF, press K or D to mark it and S to save, and the quotes appear in the note with links to their page](docs/demo.gif)
 
+[Watch the 18-second video](docs/video.mp4), with sound.
+
 ## Install
 
 You need Obsidian 1.16 or newer on a computer. Phones and tablets are not supported.
