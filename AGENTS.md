@@ -41,4 +41,4 @@ To send quotes to the right chapter note, or to fix quotes that land in the wron
   - The original is backed up before the first save.
   - Text a person wrote outside a `>` quote is never deleted.
 - Code marked "not a public API" depends on Obsidian's PDF viewer. If the plugin breaks after an Obsidian update, look there first.
-- For a release, raise `version` in both `manifest.json` and `package.json`.
+- For a release, raise `version` in both `manifest.json` and `package.json`, push, then push an annotated tag with the same number (`git tag -a 0.3.0`). Its message becomes the release notes. `.github/workflows/release.yml` runs the tests, signs the files and publishes them.
