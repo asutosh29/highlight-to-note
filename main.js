@@ -312,6 +312,22 @@ const readingOrder = (a, b) => a.pages[0].page - b.pages[0].page || b.pages[0].l
 const startsWith = (bytes, prefix) => bytes.length >= prefix.length && prefix.every((byte, i) => byte === bytes[i]);
 const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+// `places` names the note each quote went to, one entry per quote.
+function savedMessage({ saved, removed, places, kept }) {
+  const parts = [];
+  if (saved) {
+    const perNote = new Map();
+    for (const name of places) perNote.set(name, (perNote.get(name) || 0) + 1);
+    const where = [...perNote].map(([name, n]) => [n, `in ${name}`]);
+    if (saved > places.length) where.push([saved - places.length, "in the PDF only"]);
+    const list = where.length === 1 ? ` ${where[0][1]}` : `: ${where.map(([n, place]) => `${n} ${place}`).join(", ")}`;
+    parts.push(`${count(saved, "highlight")} saved${list}`);
+  }
+  if (removed) parts.push(`${removed} removed`);
+  if (kept) parts.push("Text you rewrote stays in the note.");
+  return parts.join(". ");
+}
+
 class Highlighter {
   constructor(plugin) {
     this.plugin = plugin;
@@ -690,9 +706,11 @@ class Highlighter {
     await this.app.vault.process(note, change);
   }
 
-  // Returns whether text was left behind because it had been rewritten outside a quote.
+  // Returns the names of the notes that got quotes, and whether text was left behind because it had
+  // been rewritten outside a quote.
   async updateNotes(file, added, removed) {
     let kept = false;
+    const places = [];
     const changes = new Map(); // note -> functions applied to its text, in order
     const plan = (note, change) => changes.set(note, [...(changes.get(note) || []), change]);
     for (const note of removed.length ? this.notesLinking(file) : []) {
@@ -707,6 +725,7 @@ class Highlighter {
     const order = [...new Set(this.plugin.settings.keys.map((row) => row.heading).filter(Boolean))];
     for (const { pages, heading, rgb } of added.filter((add) => add.heading).sort(readingOrder)) {
       const note = await this.noteFor(file, pages[0].page);
+      places.push(note.basename);
       const links = pages.map(({ page, id }) =>
         this.app.fileManager.generateMarkdownLink(file, note.path, `#page=${page}&annotation=${id}&color=${rgb.join(",")}`, `p. ${page}`)
       );
@@ -714,7 +733,7 @@ class Highlighter {
       plan(note, (content) => addQuote(content, `> ${escapeMarkdown(text)} (${links.join(", ")})`, heading, order));
     }
     for (const [note, steps] of changes) await this.editNote(note, (text) => steps.reduce((result, step) => step(result), text));
-    return kept;
+    return { kept, places };
   }
 
   // ---- Saving ----
@@ -754,19 +773,15 @@ class Highlighter {
     const now = this.waiting(path); // more may have been marked while saving
     this.setWaiting(path, { adds: now.adds.filter((add) => !adds.includes(add)), removes: now.removes.filter((entry) => !removes.includes(entry)) });
 
-    let kept;
+    let result;
     try {
-      kept = await this.updateNotes(file, added, removes);
+      result = await this.updateNotes(file, added, removes);
     } catch (error) {
       console.error("Highlight to Note: quoting failed", error);
       new Notice(`Saved in the PDF, but the notes could not be updated: ${error.message}`);
       return;
     }
-    const parts = [];
-    if (adds.length) parts.push(`${count(adds.length, "highlight")} saved`);
-    const taken = new Set(removes.map((entry) => entry.group)).size;
-    if (taken) parts.push(`${taken} removed`);
-    new Notice(parts.join(", ") + (kept ? ". Text you rewrote stays in the note." : ""));
+    new Notice(savedMessage({ saved: adds.length, removed: new Set(removes.map((entry) => entry.group)).size, ...result }));
   }
 
   // Not a public API: pdf.js as bundled with Obsidian, which can write highlights.
@@ -1122,5 +1137,5 @@ module.exports = class HighlightToNotePlugin extends Plugin {
   }
 };
 module.exports.internals = {
-  DEFAULT_SETTINGS, addQuote, dropRunningLines, escapeMarkdown, findLinks, hexToRgb, joinLines, keyProblem, lineColor, linkColor, noteForPage, removeQuote, toLines, wordEnd, wordStart,
+  DEFAULT_SETTINGS, addQuote, dropRunningLines, escapeMarkdown, findLinks, hexToRgb, joinLines, keyProblem, lineColor, linkColor, noteForPage, removeQuote, savedMessage, toLines, wordEnd, wordStart,
 };

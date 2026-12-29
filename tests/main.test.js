@@ -107,3 +107,12 @@ test("only quote lines get a colour", () => {
   assert.equal(lib.lineColor("> no link"), null);
   assert.deepEqual(lib.hexToRgb("#96cdff"), [150, 205, 255]);
 });
+
+test("the save message names the notes", () => {
+  assert.equal(lib.savedMessage({ saved: 4, removed: 0, places: ["RS 2", "RS 3", "RS 2", "RS 3"] }), "4 highlights saved: 2 in RS 2, 2 in RS 3");
+  assert.equal(lib.savedMessage({ saved: 1, removed: 0, places: ["RS 2"] }), "1 highlight saved in RS 2");
+  assert.equal(lib.savedMessage({ saved: 3, removed: 0, places: ["RS 2", "RS 2"] }), "3 highlights saved: 2 in RS 2, 1 in the PDF only");
+  assert.equal(lib.savedMessage({ saved: 1, removed: 0, places: [] }), "1 highlight saved in the PDF only");
+  assert.equal(lib.savedMessage({ saved: 1, removed: 2, places: ["RS 2"] }), "1 highlight saved in RS 2. 2 removed");
+  assert.equal(lib.savedMessage({ saved: 0, removed: 1, places: [], kept: true }), "1 removed. Text you rewrote stays in the note.");
+});

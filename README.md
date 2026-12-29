@@ -91,7 +91,7 @@ Switch it off, or uninstall it, in **Settings → Community plugins**. Highlight
 |---|---|
 | The plugin is not in the list | Check that the three files are directly inside `.obsidian/plugins/highlight-to-note/`, then press refresh |
 | Keys do nothing | Click the PDF page first; keys are ignored while you type. Check that the text can be selected |
-| Quotes go to the wrong note | Compare `pdf_page` with the page box in Obsidian. If a chapter has no note, the chapter before it needs a `pdf_page_end` |
+| Quotes go to the wrong note | The message after saving names the notes. Compare `pdf_page` with the page box in Obsidian. If a chapter has no note, the chapter before it needs a `pdf_page_end` |
 | Quotes go to `… highlights.md` | No note covers that page. Check the `pdf` link in its properties |
 | It broke after an Obsidian update | Marking uses parts of Obsidian's PDF viewer that are not a public API. Your saved highlights and notes are safe. Look for a newer version |
 
